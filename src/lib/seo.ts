@@ -13,7 +13,7 @@ import {
   SUPPORT_EMAIL,
 } from "./config";
 import { adsCountAr } from "./arabic";
-import { formatNumber, formatPrice, plainText, shortPrice } from "./format";
+import { formatNumber, formatPrice, monthlyPrice, plainText, shortPrice } from "./format";
 import { dict } from "./i18n";
 import {
   DEALS,
@@ -108,7 +108,11 @@ export function pricesHeading(locale: Locale, params: PricesParams): string {
  * `from` is the low end of the typical range (10th percentile), so ads at that price exist.
  */
 export function listingTitle(locale: Locale, heading: string, total: number, from?: number | null): string {
-  if (total < 5) return heading;
+  // A small page names no count ("3 إعلانات" puts people off) but still says where prices start
+  if (total < 5) {
+    if (!from) return heading;
+    return locale === "en" ? `${heading} from ${shortPrice(from, "en")}` : `${heading} - من ${shortPrice(from, "ar")}`;
+  }
   if (from) {
     return locale === "en"
       ? `${heading} - ${formatNumber(total)} Listings from ${shortPrice(from, "en")}`
@@ -136,22 +140,48 @@ export function typicalRange(stats: Landing["stats"]): { low: number; high: numb
   return stats.low >= stats.median * 0.4 && stats.high <= stats.median * 3 ? { low: stats.low, high: stats.high } : null;
 }
 
+/**
+ * The cheapest of a small page's own ads, for pages with too few ads for statistics. Rents are
+ * per month; rents under 50 are nightly prices and would make "من 25 دينار" a false promise.
+ */
+export function lowestPrice(params: ListingParams, landing: Landing): number | null {
+  if (!params.type || params.period === "daily" || params.cap) return null;
+  const prices = [...landing.ads, ...(landing.ended_ads ?? [])]
+    .map((ad) => (ad.price != null && ad.price > 0 ? monthlyPrice(ad.price, params.deal) : null))
+    .filter((price): price is number => price != null && (params.deal !== "rent" || price >= 50));
+  return prices.length ? Math.min(...prices) : null;
+}
+
+/**
+ * The text under the title in search results. It leads with the page's own words, then what
+ * a searcher decides on: how many ads, where prices start and the usual price, then that the
+ * advertiser can be reached directly.
+ */
 export function listingDescription(locale: Locale, params: ListingParams, landing: Landing, page = 1): string {
   const heading = listingHeading(locale, params);
   // Later pages say which page they are, so no two pages share a description
   const suffix = page > 1 ? ` ${dict(locale).page_of(page, Math.max(1, Math.ceil(landing.total / landing.page_size)))}.` : "";
-  const stats = landing.stats;
-  const hasStats = !!stats && stats.count >= 5 && stats.median != null;
+  // The first page also shows recently ended ads
+  const count = page > 1 ? landing.total : landing.total + (landing.ended_total ?? 0);
+  const stats = hasComparablePrices(params, landing) ? landing.stats : null;
+  const range = typicalRange(stats);
+  const from = range?.low ?? (stats ? null : lowestPrice(params, landing));
+  const median = stats?.median ?? null;
+  const rent = params.deal === "rent";
   if (locale === "en") {
-    const price = hasStats
-      ? ` Median price ${formatPrice(stats!.median, "en")}${params.deal === "rent" ? " per month" : ""}, typical range ${formatNumber(stats!.low!)}–${formatNumber(stats!.high!)}.`
-      : "";
-    return `${formatNumber(landing.total)} listings: ${heading}, with photos and prices.${price} Updated daily on Sooqcom.${suffix}`;
+    const perMonth = rent ? " a month" : "";
+    const price = from
+      ? `, from ${shortPrice(from, "en")}${perMonth}${median ? `, typically ${shortPrice(median, "en")}` : ""}`
+      : median ? `, typically ${shortPrice(median, "en")}${perMonth}` : " with prices";
+    const contact = landing.total > 0 ? " Call or WhatsApp directly." : "";
+    return `${heading}: ${formatNumber(count)} listings with photos${price}.${contact} New daily on Sooqcom.${suffix}`;
   }
-  const price = hasStats
-    ? ` السعر الوسيط ${formatPrice(stats!.median, "ar")}${params.deal === "rent" ? " شهرياً" : ""} والنطاق الشائع ${formatNumber(stats!.low!)}–${formatNumber(stats!.high!)}.`
-    : "";
-  return `${adsCountAr(landing.total)} ${heading} بالصور والأسعار.${price} إعلانات محدّثة يومياً على سوقكم.${suffix}`;
+  const perMonth = rent ? " شهرياً" : "";
+  const price = from
+    ? `، تبدأ من ${shortPrice(from, "ar")}${perMonth}${median ? ` والسعر الوسيط ${shortPrice(median, "ar")}` : ""}`
+    : median ? `، السعر الوسيط ${shortPrice(median, "ar")}${perMonth}` : " والأسعار";
+  const contact = landing.total > 0 ? " تواصل مباشر بالهاتف أو واتساب." : "";
+  return `${heading}: ${adsCountAr(count)} بالصور${price}.${contact} جديد كل يوم على سوقكم.${suffix}`;
 }
 
 /** The home page is "https://site/" in every tag, so the canonical, the sitemap and the links agree. */

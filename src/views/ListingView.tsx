@@ -16,7 +16,7 @@ import { MIN_ADS_TO_INDEX, PAGE_SIZE } from "@/lib/config";
 import { type ListingQuery, type SearchParams, filterOptions, isRefined, readQuery, toFilterValue } from "@/lib/filters";
 import { formatNumber, shortPrice, timeAgo } from "@/lib/format";
 import { dict } from "@/lib/i18n";
-import { absolute, hasComparablePrices, listingDescription, listingFaqs, listingHeading, listingJsonLd, listingTitle, pageMetadata, pricesHeading, typicalRange } from "@/lib/seo";
+import { absolute, hasComparablePrices, listingDescription, listingFaqs, listingHeading, listingJsonLd, listingTitle, lowestPrice, pageMetadata, pricesHeading, typicalRange } from "@/lib/seo";
 import {
   DEALS,
   FEATURES,
@@ -128,11 +128,11 @@ export async function listingMetadata(locale: Locale, params: ListingParams, sea
       ? `${heading} - ${dict(locale).page_of(query.page, Math.max(1, Math.ceil(landing.total / PAGE_SIZE)))}`
       : leaf
         ? heading
-        : listingTitle(locale, heading, shownTotal, hasComparablePrices(params, landing) ? typicalRange(landing.stats)?.low : null);
+        : listingTitle(locale, heading, shownTotal, hasComparablePrices(params, landing) ? typicalRange(landing.stats)?.low : lowestPrice(params, landing));
   return pageMetadata({
     locale,
     title,
-    description: listingDescription(locale, params, { ...landing, total: query.page > 1 ? landing.total : shownTotal }, query.page),
+    description: listingDescription(locale, params, landing, query.page),
     arPath: listingPath("ar", params),
     enPath: englishIndexable(params) ? listingPath("en", params) : null,
     query: query.page > 1 ? `?page=${query.page}` : "",
