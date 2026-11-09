@@ -137,7 +137,7 @@ export async function priceEntries(locale: Locale): Promise<SitemapEntry[]> {
 
 export function staticEntries(locale: Locale): SitemapEntry[] {
   const prefix = locale === "en" ? "/en" : "";
-  return [{ path: prefix || "/" }, { path: `${prefix}/about` }, { path: `${prefix}/privacy` }, { path: `${prefix}/delete-data` }];
+  return [{ path: prefix || "/" }, { path: `${prefix}/about` }, { path: `${prefix}/privacy` }, { path: `${prefix}/terms` }, { path: `${prefix}/delete-data` }];
 }
 
 const escapeXml = (value: string) =>

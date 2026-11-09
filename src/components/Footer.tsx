@@ -51,6 +51,7 @@ export default function Footer({ locale }: { locale: Locale }) {
           <ul className="mt-4 space-y-2.5 text-sm">
             <li><Link href={`${prefix}/about`} className="text-muted hover:text-brand-700">{t.nav_about}</Link></li>
             <li><Link href={`${prefix}/privacy`} className="text-muted hover:text-brand-700">{t.privacy}</Link></li>
+            <li><Link href={`${prefix}/terms`} className="text-muted hover:text-brand-700">{t.terms}</Link></li>
             <li><Link href={`${prefix}/delete-data`} className="text-muted hover:text-brand-700">{t.delete_data}</Link></li>
             <li><a href="mailto:support@sooq-com.com" className="text-muted hover:text-brand-700" dir="ltr">support@sooq-com.com</a></li>
           </ul>
