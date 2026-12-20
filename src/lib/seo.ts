@@ -157,6 +157,50 @@ export function lowestPrice(params: ListingParams, landing: Landing): number | n
  * a searcher decides on: how many ads, where prices start and the usual price, then that the
  * advertiser can be reached directly.
  */
+/**
+ * A short paragraph that opens a listing page, written from the page's own numbers. Search
+ * engines weigh text on the page far more than the title alone, and a page that is only a
+ * list of ads reads as thin. It says what the page holds in the words people search with:
+ * the place, the price, how many ads, and the nearby areas that have the most of them.
+ */
+export function listingIntro(locale: Locale, params: ListingParams, landing: Landing, comparable: boolean): string | null {
+  const total = landing.total + (landing.ended_total ?? 0);
+  if (total < 3) return null;
+  const heading = listingHeading(locale, params);
+  const stats = comparable ? landing.stats : null;
+  const range = typicalRange(stats);
+  const monthly = params.deal === "rent" && params.period !== "daily";
+  // Named the way the rest of the page names them ("المنطقة الخامسة (السكنية 5)" in Aqaba)
+  const areas = landing.locations
+    .filter((place) => place.id !== params.region?.id && place.count >= 2)
+    .slice(0, 4)
+    .map((place) => placeName(place, locale));
+  const where = params.region ? placeName(params.region, locale) : params.city ? placeName(params.city, locale) : dict(locale).jordan;
+
+  if (locale === "en") {
+    const parts = [`This page lists ${formatNumber(total)} ads for ${heading.toLowerCase()}, each with photos, the price and the location.`];
+    if (stats?.median != null) {
+      parts.push(
+        `The median asking price is ${formatPrice(stats.median, "en")}${monthly ? " per month" : ""}` +
+          (range ? `, and most ads are between ${formatPrice(range.low, "en")} and ${formatPrice(range.high, "en")}.` : "."),
+      );
+    }
+    if (areas.length >= 2) parts.push(`Around ${where}, the areas with the most ads are ${areas.join(", ")}.`);
+    parts.push("New ads are added every day, and each ad lets you contact the owner or the agent directly.");
+    return parts.join(" ");
+  }
+  const parts = [`تعرض هذه الصفحة ${adsCountAr(total)} عن ${heading}، لكل إعلان صوره وسعره وموقعه.`];
+  if (stats?.median != null) {
+    parts.push(
+      `السعر الوسيط المطلوب ${formatPrice(stats.median, "ar")}${monthly ? " شهرياً" : ""}` +
+        (range ? `، ومعظم الإعلانات بين ${formatPrice(range.low, "ar")} و${formatPrice(range.high, "ar")}.` : "."),
+    );
+  }
+  if (areas.length >= 2) parts.push(`أكثر المناطق إعلانات في ${where}: ${areas.join("، ")}.`);
+  parts.push("تُضاف إعلانات جديدة كل يوم، ويمكنك التواصل مع المالك أو المكتب مباشرة من كل إعلان.");
+  return parts.join(" ");
+}
+
 export function listingDescription(locale: Locale, params: ListingParams, landing: Landing, page = 1): string {
   const heading = listingHeading(locale, params);
   // Later pages say which page they are, so no two pages share a description

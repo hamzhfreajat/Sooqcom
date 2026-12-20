@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
 import { ApiNotFound, getAd, getTaxonomy } from "@/lib/api";
+import { listingForAd, listingForSlug } from "@/lib/goneAd";
 import { AD_SEGMENT, type ListingParams, type PricesParams, adPath, correctedSegments, resolveListing, resolvePrices } from "@/lib/taxonomy";
 import type { AdDetail, Locale } from "@/lib/types";
 import AdView, { adMetadata } from "./AdView";
@@ -31,10 +32,16 @@ const resolve = cache(async (locale: Locale, joined: string): Promise<Resolved> 
     const id = Number((segments[1] ?? "").match(/^\d+/)?.[0]);
     if (segments.length !== 2 || !Number.isSafeInteger(id) || id <= 0) return null;
     try {
-      return { kind: "ad", ad: await getAd(id), requested: segments[1] };
+      const ad = await getAd(id);
+      // Expired, sold or removed: neither live nor kept as an ended ad. Its page would be an
+      // empty "noindex" page, so the address leads to the ads that replace it.
+      if (!ad.live && !ad.ended) return { kind: "redirect", path: listingForAd(locale, ad, await getTaxonomy()) };
+      return { kind: "ad", ad, requested: segments[1] };
     } catch (error) {
-      if (error instanceof ApiNotFound) return null;
-      throw error;
+      if (!(error instanceof ApiNotFound)) throw error;
+      // A deleted ad: the words of its address still say what it was and where
+      const path = listingForSlug(locale, segments[1].replace(/^\d+-?/, ""), await getTaxonomy());
+      return path ? { kind: "redirect", path } : null;
     }
   }
 

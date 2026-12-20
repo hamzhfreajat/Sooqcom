@@ -16,7 +16,7 @@ import { MIN_ADS_TO_INDEX, PAGE_SIZE } from "@/lib/config";
 import { type ListingQuery, type SearchParams, filterOptions, isRefined, readQuery, toFilterValue } from "@/lib/filters";
 import { formatNumber, shortPrice, timeAgo } from "@/lib/format";
 import { dict } from "@/lib/i18n";
-import { absolute, hasComparablePrices, listingDescription, listingFaqs, listingHeading, listingJsonLd, listingTitle, lowestPrice, pageMetadata, pricesHeading, typicalRange } from "@/lib/seo";
+import { absolute, hasComparablePrices, listingDescription, listingFaqs, listingHeading, listingIntro, listingJsonLd, listingTitle, lowestPrice, pageMetadata, pricesHeading, typicalRange } from "@/lib/seo";
 import {
   DEALS,
   FEATURES,
@@ -250,6 +250,8 @@ export default async function ListingView({
   const perMonth = params.deal === "rent" ? (locale === "en" ? " / month" : " شهرياً") : "";
   // Only in the default order (newest first) is the newest ad on the first page
   const newest = query.sort !== "newest" || query.page > 1 ? null : landing.ads.reduce<string | null>((latest, ad) => (ad.created_at && (!latest || ad.created_at > latest) ? ad.created_at : latest), null);
+  // The page described in words, on the version search engines index (first page, no filters)
+  const intro = query.page === 1 && !refined && !filters.deeper ? listingIntro(locale, params, landing, !!stats) : null;
 
   return (
     <FiltersProvider
@@ -308,6 +310,7 @@ export default async function ListingView({
                     )}
                   </dl>
                 )}
+                {intro && <p className="mt-3 text-sm leading-7 text-body">{intro}</p>}
                 <ActiveFilters />
                 {/* The typical price of every area, for this kind of property in this city */}
                 {plain && !params.region && params.type && supportsPriceGuide(params.deal, params.type) && landing.total >= 150 && (
